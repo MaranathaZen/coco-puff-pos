@@ -515,6 +515,18 @@ function PembelianForm({ userId, storeId, role, onClose }: { userId: string; sto
   async function handleSave() {
     const valid = items.filter(i => i.material_id && Number(i.qty) > 0)
     if (!valid.length) return toast.error('Tambahkan minimal 1 item')
+    // Cegah salah ketik harga (Telur 3 Des: Rp24.500/gr padahal Rp24,5 -> +Rp735 jt)
+    const odd: string[] = []
+    for (const item of valid) {
+      const mat = await db.materials.get(item.material_id)
+      const ref = Number((mat as any)?.avg_cost) || Number(mat?.unit_cost) || 0
+      const uc = getUnitCost(item)
+      if (ref > 0 && uc > 0 && (uc / ref >= 5 || ref / uc >= 5)) {
+        const kali = uc > ref ? `${Math.round(uc / ref).toLocaleString('id-ID')}x LEBIH MAHAL` : `${Math.round(ref / uc).toLocaleString('id-ID')}x LEBIH MURAH`
+        odd.push(`• ${mat?.name}: Rp${uc.toLocaleString('id-ID')}/${mat?.unit || 'satuan'} — ${kali} dari biasanya (Rp${Math.round(ref * 100) / 100}/${mat?.unit || 'satuan'})`)
+      }
+    }
+    if (odd.length && !confirm(`Harga ini jauh dari biasanya. Mungkin salah ketik?\n\n${odd.join('\n')}\n\nTekan OK hanya kalau harganya memang benar.`)) return
     setSaving(true)
     try {
       const poNumber = await generatePONumber()
@@ -560,8 +572,14 @@ function PembelianForm({ userId, storeId, role, onClose }: { userId: string; sto
               unit_cost: avgCost, avg_cost: avgCost,
               total_qty_purchased: newQty, total_cost_purchased: newCost, updated_at: now()
             })
-            const matFull = await db.materials.get(item.material_id)
-            if (matFull) await addToSyncQueue('materials', item.material_id, 'upsert' as any, matFull, activeStoreId || 'gudang')
+            // Server yang menambah total pembelian & menghitung rata-rata (tepat sekali).
+            // Dulu baris bahan dari perangkat MENIMPA server -> void pembelian salah ketik
+            // tertimpa lagi oleh pembelian berikutnya (Telur 3 Des: avg Rp629/gr).
+            await addToSyncQueue('materials', item.material_id, 'rpc', {
+              fn: 'record_material_purchase',
+              args: { p_material_id: item.material_id, p_qty: Number(item.qty), p_unit_cost: uc, p_ref_id: purchId },
+              put_table: 'materials',
+            }, activeStoreId || 'gudang')
           }
         }
       }

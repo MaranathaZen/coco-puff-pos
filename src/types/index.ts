@@ -214,7 +214,7 @@ export interface SyncQueueItem {
   store_id: string
   table_name: string
   record_id: string
-  operation: 'insert' | 'update' | 'delete' | 'upsert' | 'rpc_delta' | 'stock_op'
+  operation: 'insert' | 'update' | 'delete' | 'upsert' | 'rpc_delta' | 'stock_op' | 'rpc'
   payload: string
   status: 'pending' | 'syncing' | 'done' | 'failed' | 'abandoned'
   retry_count: number

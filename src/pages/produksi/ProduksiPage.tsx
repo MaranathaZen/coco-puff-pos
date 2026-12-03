@@ -570,8 +570,8 @@ function ProduksiForm({ userId, isOwnerManager, onClose }: { userId: string; isO
 
       if (hppPerUnit > 0) {
         await db.materials.update(fgsProductId, { unit_cost: hppPerUnit, avg_cost: hppPerUnit, updated_at: now() } as any)
-        const matFull = await db.materials.get(fgsProductId)
-        if (matFull) await addToSyncQueue('materials', fgsProductId, 'upsert' as any, matFull, storeCtx)
+        // Kirim kolom yang diubah saja (dulu seluruh baris dari perangkat menimpa total pembelian)
+        await addToSyncQueue('materials', fgsProductId, 'update', { id: fgsProductId, unit_cost: hppPerUnit, avg_cost: hppPerUnit, updated_at: now() }, storeCtx)
       }
 
       const outputType = (selectedRecipe as any)?.output_type || 'finished_goods'

@@ -517,8 +517,8 @@ function PsEditForm({ ps, isOwner, onClose }: { ps: any; isOwner?: boolean; onCl
       const hasHistoryPs = (mat as any)?.total_qty_purchased > 0
       const newAvgPs = hasHistoryPs ? (mat as any)?.avg_cost : Number(unitCost)
       await db.materials.update(matId, { ...matData, avg_cost: newAvgPs })
-      const matFull = await db.materials.get(matId)
-      if (matFull) await addToSyncQueue('materials', matId, 'upsert' as any, matFull, 'gudang')
+      // Kirim kolom yang diubah saja; avg hanya bila bahan belum punya riwayat pembelian
+      await addToSyncQueue('materials', matId, 'update', hasHistoryPs ? matData : { ...matData, avg_cost: newAvgPs }, 'gudang')
 
       // Stok produksi: kirim SELISIH terhadap angka server saat form dibuka (bukan menimpa)
       await queueStockAdjust({
@@ -903,9 +903,10 @@ function EditStokTokoForm({ stock, storeId, isOwner, onClose }: { stock: any; st
       if (mat) {
         const hasHistoryToko = (mat as any)?.total_qty_purchased > 0
         const newAvgToko = hasHistoryToko ? (mat as any)?.avg_cost : Number(unitCost)
-        await db.materials.update(mat.id, { name: name.trim(), category, unit, unit_cost: Number(unitCost), avg_cost: newAvgToko, min_stock: Number(minStock), is_active: isActive, updated_at: now() } as any)
-        const matFull = await db.materials.get(mat.id)
-        if (matFull) await addToSyncQueue('materials', mat.id, 'upsert' as any, matFull, 'gudang')
+        const matFields: any = { id: mat.id, name: name.trim(), category, unit, unit_cost: Number(unitCost), min_stock: Number(minStock), is_active: isActive, updated_at: now() }
+        await db.materials.update(mat.id, { ...matFields, avg_cost: newAvgToko } as any)
+        // Kirim kolom yang diubah saja (tidak menimpa total pembelian); avg hanya bila belum ada riwayat pembelian
+        await addToSyncQueue('materials', mat.id, 'update', hasHistoryToko ? matFields : { ...matFields, avg_cost: newAvgToko }, 'gudang')
       }
       // Stok toko: kirim SELISIH terhadap angka server saat form dibuka (dulu menimpa qty
       // dgn angka dari perangkat -> penjualan sejak perangkat terakhir sync tertimpa).
@@ -1026,8 +1027,14 @@ function MaterialForm({ material, isOwner, onClose }: { material: Material | nul
         min_stock: Number(minStock),
         is_active: isActive, created_at: material?.created_at || now(), updated_at: now(),
       }
-      await db.materials.put(data)
-      await addToSyncQueue('materials', data.id, 'upsert' as any, data, 'gudang')
+      await db.materials.put({ ...(material || {}), ...data })
+      if (!material) {
+        await addToSyncQueue('materials', data.id, 'upsert' as any, data, 'gudang')   // bahan baru
+      } else {
+        // Edit: kirim kolom yang diubah saja (dulu baris dari perangkat menimpa total pembelian)
+        const { created_at: _c, avg_cost: _a, ...fields } = data
+        await addToSyncQueue('materials', data.id, 'update', hasPurchaseHistory ? fields : { ...fields, avg_cost: data.avg_cost }, 'gudang')
+      }
       toast.success(material ? `"${name.trim()}" diperbarui` : `"${name.trim()}" ditambahkan`)
       onClose()
     } catch (e) { toast.error('Gagal menyimpan: ' + String((e as any)?.message || e)) }
@@ -1121,8 +1128,7 @@ function OpeningStockForm({ onClose }: { onClose: () => void }) {
         })
         if (cost > 0) {
           await db.materials.update(item.material_id, { unit_cost: cost, avg_cost: cost, updated_at: now() })
-          const matFull = await db.materials.get(item.material_id)
-          if (matFull) await addToSyncQueue('materials', item.material_id, 'upsert' as any, matFull, 'gudang')
+          await addToSyncQueue('materials', item.material_id, 'update', { id: item.material_id, unit_cost: cost, avg_cost: cost, updated_at: now() }, 'gudang')
         }
         const mutId = generateId()
         const mut = { id: mutId, mutation_type: 'opening_stock', destination_name: 'Saldo Awal', notes: notes || 'Stok awal', status: 'confirmed', created_by: 'system', created_at: `${date}T00:00:00.000Z`, confirmed_at: now(), confirmed_by: 'system' }
@@ -1208,9 +1214,10 @@ function EditStokGudangForm({ item, onClose }: { item: any; onClose: () => void 
     if (b.loading) return toast.error('Tunggu, stok terbaru masih dimuat')
     setSaving(true)
     try {
-      await db.materials.update(item.id, { name: name.trim(), category, unit, unit_cost: Number(unitCost), min_stock: Number(minStock), updated_at: now() })
-      const matFull = await db.materials.get(item.id)
-      if (matFull) await addToSyncQueue('materials', item.id, 'upsert' as any, matFull, 'gudang')
+      const matFields = { name: name.trim(), category, unit, unit_cost: Number(unitCost), min_stock: Number(minStock), updated_at: now() }
+      await db.materials.update(item.id, matFields)
+      // Kirim kolom yang diubah saja (dulu seluruh baris dari perangkat menimpa total pembelian & rata-rata)
+      await addToSyncQueue('materials', item.id, 'update', { id: item.id, ...matFields }, 'gudang')
       // Stok gudang: kirim SELISIH terhadap angka server saat form dibuka (bukan menimpa)
       await queueStockAdjust({
         table: 'warehouse_stock', key: item.id, target: Number(qty), baseline: b.baseline,

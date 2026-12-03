@@ -458,6 +458,17 @@ export async function pushToSupabase() {
       try {
         const payload = JSON.parse(item.payload)
 
+        if (item.operation === 'rpc') {
+          // Panggil fungsi server; p_op_id = id antrian supaya kirim ulang tidak dobel.
+          // payload = { fn, args, put_table? } -> hasil (baris) ditaruh ke tabel lokal.
+          const { data, error } = await supabase.rpc(payload.fn, { ...payload.args, p_op_id: item.id })
+          if (error) throw error
+          const dexieTable = payload.put_table ? (db as any)[TABLE_MAP[payload.put_table] || payload.put_table] : null
+          if (dexieTable && data && (data as any).id) await dexieTable.put(data)
+          await db.sync_queue.update(item.id, { status: 'done', synced_at: now(), error_msg: undefined })
+          continue
+        }
+
         if (item.operation === 'stock_op') {
           // Operasi stok berbasis kunci, diterapkan server TEPAT SEKALI (op_id = id antrian)
           const { data, error } = await supabase.rpc('apply_stock_op', {

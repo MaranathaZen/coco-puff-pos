@@ -48,19 +48,19 @@ const METODE_BAYAR = [
 ]
 
 async function generateMutationNumber() {
-  const ds = new Date().toISOString().slice(0,10).replace(/-/g,'')
+  const ds = new Date().toLocaleDateString('sv-SE').replace(/-/g, '')  // tanggal LOKAL (dulu UTC: sebelum 07.00 WIB dapat nomor tgl kemarin)
   const prefix = `MUT-${ds}-`
   const ex = await db.warehouse_mutations.filter(m => (m as any).mutation_number?.startsWith(prefix)).toArray()
   return `${prefix}${String(ex.length+1).padStart(3,'0')}`
 }
 async function generateExpenseNumber() {
-  const ds = new Date().toISOString().slice(0,10).replace(/-/g,'')
+  const ds = new Date().toLocaleDateString('sv-SE').replace(/-/g, '')  // tanggal LOKAL (dulu UTC: sebelum 07.00 WIB dapat nomor tgl kemarin)
   const prefix = `BIA-${ds}-`
   const ex = await db.warehouse_expenses.filter(e => (e as any).expense_number?.startsWith(prefix)).toArray()
   return `${prefix}${String(ex.length+1).padStart(3,'0')}`
 }
 async function generatePONumber() {
-  const ds = new Date().toISOString().slice(0,10).replace(/-/g,'')
+  const ds = new Date().toLocaleDateString('sv-SE').replace(/-/g, '')  // tanggal LOKAL (dulu UTC: sebelum 07.00 WIB dapat nomor tgl kemarin)
   const prefix = `PO-${ds}-`
   const ex = await db.purchases.filter(p => (p as any).po_number?.startsWith(prefix)).toArray()
   return `${prefix}${String(ex.length+1).padStart(3,'0')}`

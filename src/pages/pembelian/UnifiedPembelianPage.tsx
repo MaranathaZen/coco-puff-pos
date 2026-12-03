@@ -33,7 +33,7 @@ const METODE_BAYAR = [
   { value: 'kredit',   label: 'Kredit'   },
 ]
 async function generatePONumber() {
-  const ds = new Date().toISOString().slice(0,10).replace(/-/g,'')
+  const ds = new Date().toLocaleDateString('sv-SE').replace(/-/g, '')  // tanggal LOKAL (dulu UTC: sebelum 07.00 WIB dapat nomor tgl kemarin)
   const prefix = `PO-${ds}-`
   const existing = await db.purchases.filter(p => (p as any).po_number?.startsWith(prefix)).toArray()
   return `${prefix}${String(existing.length + 1).padStart(3,'0')}`

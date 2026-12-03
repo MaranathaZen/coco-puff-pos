@@ -524,7 +524,7 @@ function ProduksiForm({ userId, isOwnerManager, onClose }: { userId: string; isO
       const totalCost = recipeItems.reduce((s, ri) => s + ri.qty_per_batch * Number(batchCount) * (mMap[ri.material_id]?.unit_cost || 0), 0)
       const hppPerUnit = finalYield > 0 ? totalCost / finalYield : 0
 
-      const logDate = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+      const logDate = new Date().toLocaleDateString('sv-SE').replace(/-/g, '')  // tanggal LOKAL (dulu UTC: sebelum 07.00 WIB dapat nomor tgl kemarin)
       const logPrefix = `PROD-${logDate}-`
       const existing = await db.production_logs.filter(l => (l as any).log_number?.startsWith(logPrefix)).toArray()
       const logNumber = `${logPrefix}${String(existing.length + 1).padStart(3, '0')}`
@@ -1097,7 +1097,7 @@ function ProduksiTokoForm({ userId, storeId, recipes, onClose }: {
       if (freshStocks?.length) await db.stock.bulkPut(freshStocks)
 
       const logId = generateId()
-      const ds = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+      const ds = new Date().toLocaleDateString('sv-SE').replace(/-/g, '')  // tanggal LOKAL (dulu UTC: sebelum 07.00 WIB dapat nomor tgl kemarin)
       const prefix = `PTOKO-${ds}-`
       const existing = await db.production_logs.filter(l => (l as any).log_number?.startsWith(prefix)).toArray()
       const logNumber = `${prefix}${String(existing.length + 1).padStart(3, '0')}`

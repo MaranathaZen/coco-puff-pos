@@ -38,7 +38,7 @@ export function getDeviceTag(): string {
 // Format: MOG-20260606-001-A3F (store prefix + tanggal + urut + device tag)
 export async function generateReceiptNo(storeId: string): Promise<string> {
   const date   = new Date()
-  const ymd    = date.toISOString().slice(0, 10).replace(/-/g, '')
+  const ymd    = date.toLocaleDateString('sv-SE').replace(/-/g, '')  // tanggal LOKAL (dulu UTC)
   // Ambil prefix dari storeId: store-mog-01 → MOG
   const prefix = storeId
     .replace('store-', '')

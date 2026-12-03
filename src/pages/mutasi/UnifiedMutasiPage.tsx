@@ -45,7 +45,7 @@ function groupBy<T>(arr: T[], fn: (i: T) => string) {
   return Array.from(map.entries()).map(([key, items]) => ({ key, items }))
 }
 async function generateMutationNumber() {
-  const ds = new Date().toISOString().slice(0,10).replace(/-/g,'')
+  const ds = new Date().toLocaleDateString('sv-SE').replace(/-/g, '')  // tanggal LOKAL (dulu UTC: sebelum 07.00 WIB dapat nomor tgl kemarin)
   const prefix = `MUT-${ds}-`
   const ex = await db.warehouse_mutations.filter(m => (m as any).mutation_number?.startsWith(prefix)).toArray()
   return `${prefix}${String(ex.length+1).padStart(3,'0')}`
